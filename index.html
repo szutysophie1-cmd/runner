@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>⚔️ Terminal Dungeons</title>
+  <style>
+    body {
+      background-color: #000;
+      color: #00ff99;
+      font-family: monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    #game {
+      white-space: pre;
+      font-size: 18px;
+      line-height: 1.2;
+      border: 2px solid #00ff99;
+      padding: 16px;
+      background-color: #000;
+      max-width: 90vw;
+      max-height: 70vh;
+      overflow: auto;
+    }
+    .info {
+      margin-top: 12px;
+      color: #ffffff;
+      text-align: center;
+    }
+    button {
+      background: #0f0f0f;
+      color: #00ff99;
+      border: 1px solid #00ff99;
+      padding: 8px 12px;
+      margin: 4px;
+      font-family: monospace;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #003300;
+    }
+  </style>
+</head>
+<body>
+  <h1>🧱 Terminal Dungeons</h1>
+  <div id="game"></div>
+  <div class="info">
+    <p><strong>Move:</strong> Arrow keys / WASD | <strong>Attack:</strong> E or 🗡️ | <strong>Skip:</strong> Q or ⏭️</p>
+    <p><strong>Legend:</strong> 🧍 You, 🟩 Floor, 🧟 Enemy, 💰 Gold, ❤️ Heal, 🚪 Exit</p>
+    <button onclick="action()">🗡️ Attack (E)</button>
+    <button onclick="skipTurn()">⏭️ Skip Turn (Q)</button>
+  </div>
+
+  <script>
+    const WIDTH = 20;
+    const HEIGHT = 12;
+
+    const TILE = {
+      FLOOR: '🟩',
+      PLAYER: '🧍',
+      ENEMY: '🧟',
+      TREASURE: '💰',
+      HEAL: '❤️',
+      EXIT: '🚪'
+    };
+
+    let gameState = {
+      player: {
+        x: 1, y: 1,
+        hp: 20, maxHp: 20,
+        gold: 0, level: 1,
+        facing: { x: 0, y: 1 }
+      },
+      level: 1,
+      map: [],
+      enemies: [],
+      treasures: [],
+      heals: [],
+      exit: { x: 0, y: 0 }
+    };
+
+    function initLevel() {
+      gameState.map = Array.from({ length: HEIGHT }, () =>
+        Array.from({ length: WIDTH }, () => TILE.FLOOR)
+      );
+
+      gameState.enemies = [];
+      gameState.treasures = [];
+      gameState.heals = [];
+
+      gameState.player.x = 1;
+      gameState.player.y = 1;
+      gameState.player.facing = { x: 0, y: 1 };
+
+      for (let i = 0; i < 5 + gameState.level; i++) {
+        gameState.enemies.push({ ...getRandomEmpty(), hp: 6 + gameState.level });
+      }
+
+      for (let i = 0; i < 3; i++) {
+        gameState.treasures.push(getRandomEmpty());
+      }
+
+      for (let i = 0; i < 2; i++) {
+        gameState.heals.push(getRandomEmpty());
+      }
+
+      gameState.exit = getRandomEmpty();
+      draw();
+    }
+
+    function getRandomEmpty() {
+      let x, y;
+      do {
+        x = Math.floor(Math.random() * WIDTH);
+        y = Math.floor(Math.random() * HEIGHT);
+      } while (
+        (x === gameState.player.x && y === gameState.player.y) ||
+        gameState.enemies.some(e => e.x === x && e.y === y) ||
+        gameState.treasures.some(t => t.x === x && t.y === y) ||
+        gameState.heals.some(h => h.x === x && h.y === y) ||
+        (gameState.exit.x === x && gameState.exit.y === y)
+      );
+      return { x, y };
+    }
+
+    function draw() {
+      let output = '';
+      for (let y = 0; y < HEIGHT; y++) {
+        for (let x = 0; x < WIDTH; x++) {
+          if (x === gameState.player.x && y === gameState.player.y) {
+            output += TILE.PLAYER;
+          } else if (gameState.enemies.some(e => e.x === x && e.y === y)) {
+            output += TILE.ENEMY;
+          } else if (gameState.treasures.some(t => t.x === x && t.y === y)) {
+            output += TILE.TREASURE;
+          } else if (gameState.heals.some(h => h.x === x && h.y === y)) {
+            output += TILE.HEAL;
+          } else if (x === gameState.exit.x && y === gameState.exit.y) {
+            output += TILE.EXIT;
+          } else {
+            output += TILE.FLOOR;
+          }
+        }
+        output += '\n';
+      }
+
+      output += `\nLevel: ${gameState.level}  ❤️ HP: ${gameState.player.hp}/${gameState.player.maxHp}  💰 Gold: ${gameState.player.gold}`;
+      document.getElementById('game').textContent = output;
+    }
+
+    function move(dx, dy) {
+      const newX = gameState.player.x + dx;
+      const newY = gameState.player.y + dy;
+
+      if (newX < 0 || newX >= WIDTH || newY < 0 || newY >= HEIGHT) return;
+
+      gameState.player.x = newX;
+      gameState.player.y = newY;
+      gameState.player.facing = { x: dx, y: dy };
+
+      enemyTurn();
+      draw();
+    }
+
+    function action() {
+      const fx = gameState.player.x + gameState.player.facing.x;
+      const fy = gameState.player.y + gameState.player.facing.y;
+
+      const enemy = gameState.enemies.find(e => e.x === fx && e.y === fy);
+      if (enemy) {
+        const dmg = Math.floor(Math.random() * 4) + 3;
+        enemy.hp -= dmg;
+        alert(`You hit the enemy for ${dmg} damage!`);
+        if (enemy.hp <= 0) {
+          gameState.enemies = gameState.enemies.filter(e => e !== enemy);
+          alert(`Enemy defeated!`);
+        }
+        enemyTurn();
+        draw();
+        return;
+      }
+
+      const tIndex = gameState.treasures.findIndex(t => t.x === fx && t.y === fy);
+      if (tIndex !== -1) {
+        const gold = Math.floor(Math.random() * 20) + 10;
+        gameState.player.gold += gold;
+        gameState.treasures.splice(tIndex, 1);
+        alert(`You collected 💰 ${gold} gold!`);
+        enemyTurn();
+        draw();
+        return;
+      }
+
+      const hIndex = gameState.heals.findIndex(h => h.x === fx && h.y === fy);
+      if (hIndex !== -1) {
+        const healed = Math.floor(Math.random() * 8) + 5;
+        gameState.player.hp = Math.min(gameState.player.maxHp, gameState.player.hp + healed);
+        gameState.heals.splice(hIndex, 1);
+        alert(`You healed ❤️ ${healed} HP!`);
+        enemyTurn();
+        draw();
+        return;
+      }
+
+      if (fx === gameState.exit.x && fy === gameState.exit.y) {
+        gameState.level += 1;
+        gameState.player.maxHp += 5;
+        gameState.player.hp = gameState.player.maxHp;
+        alert("You descend to the next level...");
+        initLevel();
+        return;
+      }
+
+      alert("There's nothing here.");
+    }
+
+    function enemyTurn() {
+      gameState.enemies.forEach(enemy => {
+        let dx = gameState.player.x - enemy.x;
+        let dy = gameState.player.y - enemy.y;
+
+        if (Math.abs(dx) > Math.abs(dy)) dx = Math.sign(dx), dy = 0;
+        else dy = Math.sign(dy), dx = 0;
+
+        const newX = enemy.x + dx;
+        const newY = enemy.y + dy;
+
+        if (newX === gameState.player.x && newY === gameState.player.y) {
+          const dmg = Math.floor(Math.random() * 4) + 2;
+          gameState.player.hp -= dmg;
+          alert(`An enemy hits you for ${dmg} damage!`);
+          if (gameState.player.hp <= 0) {
+            alert("💀 You died! Refresh to restart.");
+            document.removeEventListener('keydown', handleKeys);
+          }
+          return;
+        }
+
+        if (
+          !gameState.enemies.some(e => e !== enemy && e.x === newX && e.y === newY) &&
+          newX >= 0 && newX < WIDTH && newY >= 0 && newY < HEIGHT
+        ) {
+          enemy.x = newX;
+          enemy.y = newY;
+        }
+      });
+    }
+
+    function skipTurn() {
+      alert("You wait...");
+      enemyTurn();
+      draw();
+    }
+
+    function handleKeys(e) {
+      switch (e.key.toLowerCase()) {
+        case 'arrowup':
+        case 'w':
+          move(0, -1);
+          break;
+        case 'arrowdown':
+        case 's':
+          move(0, 1);
+          break;
+        case 'arrowleft':
+        case 'a':
+          move(-1, 0);
+          break;
+        case 'arrowright':
+        case 'd':
+          move(1, 0);
+          break;
+        case 'e':
+          action();
+          break;
+        case 'q':
+          skipTurn();
+          break;
+      }
+    }
+
+    document.addEventListener('keydown', handleKeys);
+    initLevel();
+  </script>
+</body>
+</html>
